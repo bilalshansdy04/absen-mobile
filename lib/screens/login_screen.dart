@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../config/branding.dart';
 import 'change_password_screen.dart';
 import 'home_screen.dart';
 
@@ -67,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
         child: SingleChildScrollView(
@@ -86,14 +87,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.verified_user_rounded,
-                      size: 48,
-                      color: Color(0xFF059669),
-                    ),
+                    const Center(child: BrandLogo(size: 56)),
                     const SizedBox(height: 12),
-                    const Text(
-                      'CN Presensi',
+                    const BrandName(
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
@@ -162,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     FilledButton(
                       onPressed: _loading ? null : _login,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),

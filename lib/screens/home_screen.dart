@@ -372,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final empCode = widget.user['employee_code']?.toString() ?? '';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
@@ -518,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
           vertical: 10,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF059669) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
@@ -861,10 +861,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 8),
                       Text(
                         'Masuk: ${_extractWibTime(inIso)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF059669),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       if (inAddr != null && inAddr.isNotEmpty)
@@ -1043,7 +1043,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         }
                       },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF059669),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -1090,10 +1090,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   backgroundColor: const Color(0xFFECFDF5),
                   child: Text(
                     fullName.isNotEmpty ? fullName[0].toUpperCase() : 'A',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF059669),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -1160,9 +1160,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.lock_reset_rounded,
-                  color: Color(0xFF059669),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text(
                   'Ubah Kata Sandi',
