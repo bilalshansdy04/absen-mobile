@@ -86,7 +86,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Budi Santoso'), findsOneWidget);
-      expect(find.text('Check-In Sekarang'), findsOneWidget);
+      expect(find.text('Mulai Check-In'), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
     },
   );
@@ -177,8 +177,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Presensi Hari Ini Selesai'), findsOneWidget);
-      expect(find.text('Durasi Kerja: 9 jam 0 menit'), findsOneWidget);
+      expect(find.text('Kerja bagus hari ini'), findsOneWidget);
+      expect(find.text('Durasi kerja 9 jam 0 menit'), findsOneWidget);
 
       // Pindah ke tab Riwayat
       await tester.tap(find.byIcon(Icons.history_rounded));

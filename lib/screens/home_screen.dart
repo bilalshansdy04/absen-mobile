@@ -1,6 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
+import '../config/app_theme.dart';
 import '../config/api_config.dart';
 import '../services/api_service.dart';
 import 'camera_attendance_screen.dart';
@@ -140,8 +143,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (outIso != null) {
           completedDays++;
           try {
-            final diff =
-                DateTime.parse(outIso).difference(DateTime.parse(inIso));
+            final diff = DateTime.parse(outIso)
+                .difference(DateTime.parse(inIso));
             if (!diff.isNegative) {
               totalDuration += diff;
             }
@@ -160,9 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openAttendanceFlow(String action) async {
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => CameraAttendanceScreen(action: action),
-      ),
+      MaterialPageRoute(builder: (_) => CameraAttendanceScreen(action: action)),
     );
     if (result == true) {
       _fetchStatus();
@@ -376,20 +377,42 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              fullName,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.1),
+              child: Text(
+                fullName.isEmpty ? 'A' : fullName.substring(0, 1).toUpperCase(),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
-            Text(
-              empCode,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fullName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  Text(
+                    empCode,
+                    style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -403,9 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Notifikasi',
             onPressed: () async {
               await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const NotificationsScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
               );
               _fetchStatus();
             },
@@ -518,7 +539,9 @@ class _HomeScreenState extends State<HomeScreen> {
           vertical: 10,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
@@ -569,7 +592,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHomeTab() {
-    final dateText = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(_nowServer);
+    final dateText = DateFormat(
+      'EEEE, d MMMM yyyy',
+      'id_ID',
+    ).format(_nowServer);
     final timeText = DateFormat('HH:mm:ss').format(_nowServer);
     final summary = _computeWorkSummary();
 
@@ -577,45 +603,126 @@ class _HomeScreenState extends State<HomeScreen> {
       key: const ValueKey('tab-home'),
       onRefresh: _fetchStatus,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(18),
+          Text(
+            'HARI INI',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.6,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Waktunya hadir',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 17),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: Stack(
               children: [
-                Text(
-                  dateText,
-                  style: const TextStyle(
-                    color: Color(0xFF94A3B8),
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      timeText,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1,
+                Positioned(
+                  right: -48,
+                  top: -94,
+                  child: Container(
+                    width: 190,
+                    height: 190,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        width: 1.5,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'WIB (Server)',
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          color: Colors.white.withValues(alpha: 0.78),
+                          size: 16,
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            dateText,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.86),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 23),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        timeText,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 45,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      'WAKTU SERVER  •  WIB',
                       style: TextStyle(
-                        color: Color(0xFF34D399),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.72),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.circle,
+                            color: Colors.white,
+                            size: 7,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _status == 'NOT_CHECKED_IN'
+                                ? 'Belum check-in'
+                                : _status == 'CHECKED_IN'
+                                ? 'Sedang bekerja'
+                                : 'Presensi selesai',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -639,14 +746,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           Card(
-            elevation: 0,
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: Color(0xFFE2E8F0)),
-            ),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(21),
               child: _loading
                   ? const Center(
                       child: Padding(
@@ -661,42 +762,63 @@ class _HomeScreenState extends State<HomeScreen> {
           if (!_loading)
             InkWell(
               onTap: () => setState(() => _currentIndex = 1),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(22),
               child: Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                  color: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.1),
+                  ),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Ringkasan 30 Hari Terakhir',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF047857),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${summary['totalDays']} Hari Masuk • ${summary['totalHours']} jam ${summary['totalMinutes']} mnt',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF065F46),
-                          ),
-                        ),
-                      ],
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.insights_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 22,
+                      ),
                     ),
-                    const Icon(
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            '30 HARI TERAKHIR',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.muted,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${summary['totalDays']} hari hadir  ·  ${summary['totalHours']} jam kerja',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
                       Icons.arrow_forward_ios_rounded,
-                      size: 16,
-                      color: Color(0xFF047857),
+                      size: 15,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ],
                 ),
@@ -714,25 +836,35 @@ class _HomeScreenState extends State<HomeScreen> {
       key: const ValueKey('tab-history'),
       onRefresh: _fetchStatus,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         children: [
-          const Text(
-            'Bukti & Riwayat Kerja (30 Hari Terakhir)',
+          Text(
+            'RIWAYAT PRESENSI',
             style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 5),
+          Text(
+            'Jejak kehadiran',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Aktivitas dan bukti foto 30 hari terakhir',
+            style: TextStyle(color: AppTheme.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
           if (!_loading)
             Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: 18),
+              padding: const EdgeInsets.all(19),
               decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFA7F3D0)),
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Row(
                 children: [
@@ -742,18 +874,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         const Text(
                           'Total Hari Masuk',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF047857),
-                          ),
+                          style: TextStyle(fontSize: 11, color: Colors.white70),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${summary['totalDays']} Hari (${summary['completedDays']} Selesai)',
                           style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF065F46),
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
                           ),
                         ),
                       ],
@@ -764,18 +893,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       const Text(
                         'Akumulasi Jam',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF047857),
-                        ),
+                        style: TextStyle(fontSize: 11, color: Colors.white70),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${summary['totalHours']} jam ${summary['totalMinutes']} mnt',
                         style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF065F46),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
                         ),
                       ),
                     ],
@@ -804,7 +930,8 @@ class _HomeScreenState extends State<HomeScreen> {
               final outIso = item['check_out_at']?.toString();
               final inAddr = item['check_in_address']?.toString();
               final outAddr = item['check_out_address']?.toString();
-              final hasPhoto = (item['check_in_tg_file_id'] != null) ||
+              final hasPhoto =
+                  (item['check_in_tg_file_id'] != null) ||
                   (item['check_out_tg_file_id'] != null);
               final isCompleted = outIso != null;
 
@@ -1072,47 +1199,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return ListView(
       key: const ValueKey('tab-profile'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       children: [
+        Text(
+          'PROFIL',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.primary,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.5,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text('Akun saya', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 17),
         Card(
-          elevation: 0,
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.primary,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
             child: Column(
               children: [
                 CircleAvatar(
-                  radius: 34,
-                  backgroundColor: const Color(0xFFECFDF5),
+                  radius: 36,
+                  backgroundColor: Colors.white.withValues(alpha: 0.16),
                   child: Text(
                     fullName.isNotEmpty ? fullName[0].toUpperCase() : 'A',
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 15),
                 Text(
                   fullName,
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '$empCode • $roleLabel',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF64748B),
-                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
             ),
@@ -1120,18 +1254,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 16),
         Card(
-          elevation: 0,
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.edit_note_rounded,
-                  color: Color(0xFF0284C7),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text(
                   'Ajukan Perubahan Nama',
@@ -1143,15 +1271,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         latestReq['status'] == 'PENDING'
                             ? 'Menunggu ACC: "${latestReq['requested_name']}"'
                             : latestReq['status'] == 'APPROVED'
-                                ? 'Disetujui: "${latestReq['requested_name']}"'
-                                : 'Ditolak${latestReq['admin_note'] != null ? ' (${latestReq['admin_note']})' : ''}',
+                            ? 'Disetujui: "${latestReq['requested_name']}"'
+                            : 'Ditolak${latestReq['admin_note'] != null ? ' (${latestReq['admin_note']})' : ''}',
                         style: TextStyle(
                           fontSize: 12,
                           color: latestReq['status'] == 'PENDING'
                               ? const Color(0xFFD97706)
                               : latestReq['status'] == 'APPROVED'
-                                  ? const Color(0xFF059669)
-                                  : const Color(0xFFDC2626),
+                              ? const Color(0xFF059669)
+                              : const Color(0xFFDC2626),
                         ),
                       ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1210,104 +1338,130 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildActionCardContent() {
-    if (_status == 'NOT_CHECKED_IN') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Status Hari Ini: Belum Check-In',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF475569),
-            ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: () => _openAttendanceFlow('check-in'),
-            icon: const Icon(Icons.login_rounded),
-            label: const Text(
-              'Check-In Sekarang',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF16A34A),
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (_status == 'CHECKED_IN') {
-      final checkInTime =
-          _extractWibTime(_todayLog?['check_in_at']?.toString());
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'Check-In tercatat pukul $checkInTime',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: () => _openAttendanceFlow('check-out'),
-            icon: const Icon(Icons.logout_rounded),
-            label: const Text(
-              'Check-Out Sekarang',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF97316),
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
     final inIso = _todayLog?['check_in_at']?.toString();
     final outIso = _todayLog?['check_out_at']?.toString();
+    final isBefore = _status == 'NOT_CHECKED_IN';
+    final isWorking = _status == 'CHECKED_IN';
+    final primary = Theme.of(context).colorScheme.primary;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Row(
+        Text(
+          'ALUR HARI INI',
+          style: TextStyle(
+            color: primary,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.5,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          isBefore
+              ? 'Siap memulai hari?'
+              : isWorking
+              ? 'Hari kerja sedang berjalan'
+              : 'Kerja bagus hari ini',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 19),
+        Row(
           children: [
-            Icon(Icons.task_alt, color: Color(0xFF0284C7)),
-            SizedBox(width: 8),
-            Text(
-              'Presensi Hari Ini Selesai',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
+            _timelineStep(
+              icon: Icons.login_rounded,
+              label: 'Masuk',
+              value: isBefore ? 'Belum' : _extractWibTime(inIso),
+              complete: !isBefore,
+            ),
+            Expanded(
+              child: Container(
+                height: 1,
+                margin: const EdgeInsets.fromLTRB(8, 0, 8, 25),
+                color: AppTheme.line,
               ),
+            ),
+            _timelineStep(
+              icon: Icons.logout_rounded,
+              label: 'Pulang',
+              value: !isBefore && !isWorking
+                  ? _extractWibTime(outIso)
+                  : 'Belum',
+              complete: !isBefore && !isWorking,
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text('Jam Masuk: ${_extractWibTime(inIso)}'),
-        Text('Jam Keluar: ${_extractWibTime(outIso)}'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 20),
+        if (isBefore || isWorking)
+          FilledButton.icon(
+            onPressed: () =>
+                _openAttendanceFlow(isBefore ? 'check-in' : 'check-out'),
+            icon: Icon(
+              isBefore ? Icons.camera_alt_outlined : Icons.logout_rounded,
+            ),
+            label: Text(isBefore ? 'Mulai Check-In' : 'Lakukan Check-Out'),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.verified_rounded, color: primary, size: 19),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Durasi kerja ${_computeDuration(inIso, outIso)}',
+                    style: TextStyle(
+                      color: primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _timelineStep({
+    required IconData icon,
+    required String label,
+    required String value,
+    required bool complete,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: complete ? primary : primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, color: complete ? Colors.white : primary, size: 19),
+        ),
+        const SizedBox(height: 9),
         Text(
-          'Durasi Kerja: ${_computeDuration(inIso, outIso)}',
+          label,
           style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0284C7),
+            color: AppTheme.muted,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(
+            color: AppTheme.ink,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ],

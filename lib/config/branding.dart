@@ -83,11 +83,18 @@ class BrandLogo extends StatelessWidget {
       builder: (context, _) => FutureBuilder<String?>(
         future: Branding.instance.getLogoUrl(),
         builder: (context, snapshot) {
-          final fallback = Image.asset(
-            'assets/logo.png',
+          final fallback = Container(
             width: size,
             height: size,
-            fit: BoxFit.cover,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(size / 5),
+            ),
+            child: Icon(
+              Icons.where_to_vote_rounded,
+              size: size * 0.58,
+              color: Branding.instance.primary,
+            ),
           );
           final url = snapshot.data;
           if (url == null) {

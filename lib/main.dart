@@ -1,7 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
 import 'config/branding.dart';
+import 'config/app_theme.dart';
 import 'screens/change_password_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -19,16 +22,15 @@ class PresensiApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(animation: Branding.instance, builder: (context, _) => MaterialApp(
-      title: Branding.instance.name,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Branding.instance.primary).copyWith(primary: Branding.instance.primary, onPrimary: Colors.white),
-        scaffoldBackgroundColor: Branding.instance.background,
-        useMaterial3: true,
+    return AnimatedBuilder(
+      animation: Branding.instance,
+      builder: (context, _) => MaterialApp(
+        title: Branding.instance.name,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        home: const _BootstrapScreen(),
       ),
-      home: const _BootstrapScreen(),
-    ));
+    );
   }
 }
 
@@ -69,9 +71,8 @@ class _BootstrapScreenState extends State<_BootstrapScreen> {
 
   void _goTo(Widget screen) {
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => screen),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => screen));
   }
 
   @override
@@ -94,10 +95,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen> {
             const SizedBox(height: 6),
             const Text(
               'Memeriksa sesi...',
-              style: TextStyle(
-                fontSize: 13,
-                color: Color(0xFF64748B),
-              ),
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 24),
             SizedBox(
