@@ -16,6 +16,7 @@ Daftar ini adalah rencana produk, belum menjadi fitur aplikasi. Urutan dapat ber
 - Coba unggah otomatis saat koneksi pulih, termasuk melalui pekerjaan latar belakang ketika sistem operasi mengizinkan; lanjutkan percobaan saat aplikasi dibuka kembali.
 - API menerima ID unik per aksi agar percobaan ulang tidak membuat presensi ganda. Server mencatat waktu terima dan membedakannya dari waktu pengambilan di perangkat.
 - Tampilkan **Menunggu sinkronisasi** sampai server mengonfirmasi. Jika ada benturan dengan data yang sudah tersimpan, tampilkan status perlu ditinjau dan sediakan penyelesaian di admin web.
+- Ikuti pola status Jibble: penanda jelas saat mode offline, jumlah entri yang belum terkirim, ikon pada entri yang dibuat offline, dan halaman masalah unggah bila sinkronisasi gagal.
 - Aturan penggunaan offline, batas waktu pengiriman, dan syarat lokasi/foto dikonfigurasi admin sebelum fitur diaktifkan untuk pelanggan.
 
 ## Kandidat setelah prioritas utama
@@ -27,3 +28,5 @@ Daftar ini adalah rencana produk, belum menjadi fitur aplikasi. Urutan dapat ber
 ## Arah UI berikutnya
 
 Pelajari pola dashboard dan navigasi aplikasi Jibble sebagai referensi: status presensi yang langsung terlihat, akses cepat ke aksi utama, jadwal, rekap, dan tampilan tim. Buat komposisi, ikon, ilustrasi, serta identitas visual sendiri agar tetap sesuai sistem branding pelanggan di AbsenKu.
+
+Perbandingan produk lain dicatat di [Referensi Produk](REFERENSI_PRODUK.md).

@@ -1,6 +1,7 @@
 # absen_mobile
 
 Rencana fitur berikutnya ada di [Pembaruan Mendatang](ROADMAP.md).
+Perbandingan produk ada di [Referensi UI, UX, dan Fitur](REFERENSI_PRODUK.md).
 
 Branding (nama, logo, warna utama, dan warna latar) dibaca dari endpoint `/api/v1/branding` di web. Konfigurasi terakhir disimpan sebagai cache agar aplikasi tetap dapat dibuka saat offline. Mobile mengirim foto ke API web; pemilihan Telegram/R2/S3 dilakukan oleh admin di web.
 
