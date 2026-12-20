@@ -12,6 +12,7 @@ void main() {
   test(
     'branding follows the shared API and keeps its last value offline',
     () async {
+      expect(Branding.instance.primary, const Color(0xFF047857));
       ApiConfig.baseUrlOverride = 'https://example.test';
       ApiService.httpClient = MockClient((request) async {
         expect(request.url.path, '/api/v1/branding');

@@ -13,7 +13,7 @@ class Branding extends ChangeNotifier with WidgetsBindingObserver {
   static const _cacheKey = 'presensi_branding';
 
   String name = 'CN Presensi';
-  Color primary = const Color(0xFF059669);
+  Color primary = const Color(0xFF047857);
   Color background = const Color(0xFFF8FAFC);
   String? logoUrl;
   String? updatedAt;
