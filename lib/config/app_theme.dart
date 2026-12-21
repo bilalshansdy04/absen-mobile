@@ -7,20 +7,30 @@ class AppTheme {
   static const muted = Color(0xFF65738C);
   static const line = Color(0xFFE5EAF1);
 
-  static ThemeData light() {
+  static ThemeData light({bool dark = false}) {
     final brand = Branding.instance;
-    final scheme = ColorScheme.fromSeed(seedColor: brand.primary).copyWith(
-      primary: brand.primary,
-      onPrimary: Colors.white,
-      surface: Colors.white,
-      onSurface: ink,
-    );
+    final ink = dark ? const Color(0xfff1f5ff) : AppTheme.ink;
+    final muted = dark ? const Color(0xffb8c4da) : AppTheme.muted;
+    final surface = dark ? const Color(0xff192239) : Colors.white;
+    final line = dark ? const Color(0xff35405b) : AppTheme.line;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: brand.primary,
+          brightness: dark ? Brightness.dark : Brightness.light,
+        ).copyWith(
+          primary: brand.primary,
+          onPrimary: Colors.white,
+          surface: surface,
+          onSurface: ink,
+        );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: brand.background,
-      fontFamily: 'Roboto',
-      textTheme: const TextTheme(
+      scaffoldBackgroundColor: dark
+          ? const Color(0xff0c1221)
+          : brand.background,
+      fontFamily: 'Manrope',
+      textTheme: TextTheme(
         headlineLarge: TextStyle(
           fontSize: 32,
           fontWeight: FontWeight.w800,
@@ -41,7 +51,7 @@ class AppTheme {
         bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: ink),
         bodySmall: TextStyle(fontSize: 12, height: 1.4, color: muted),
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         foregroundColor: ink,
@@ -49,11 +59,11 @@ class AppTheme {
         elevation: 0,
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        color: surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: line),
+          side: BorderSide(color: line),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -67,18 +77,18 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 17,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: line),
+          borderSide: BorderSide(color: line),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: line),
+          borderSide: BorderSide(color: line),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
