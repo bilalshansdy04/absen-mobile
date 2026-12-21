@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../config/app_theme.dart';
+import '../orbit.dart';
+
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+
 import '../config/branding.dart';
 import '../services/api_service.dart';
 import 'change_password_screen.dart';
@@ -16,6 +21,8 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _codeCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _button = GlobalKey();
+  bool _success = false;
   bool _obscure = true;
   bool _loading = false;
   String? _error;
@@ -28,8 +35,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    if (_loading) return;
+    FocusScope.of(context).unfocus();
     if (_codeCtrl.text.trim().isEmpty || _passCtrl.text.isEmpty) {
-      setState(() => _error = 'ID Karyawan dan kata sandi wajib diisi.');
+      setState(
+        () => _error = 'Username atau ID Karyawan dan kata sandi wajib diisi.',
+      );
       return;
     }
     setState(() {
@@ -40,258 +51,234 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = await ApiService.login(_codeCtrl.text, _passCtrl.text);
       final user = data['user'] as Map<String, dynamic>;
       if (!mounted) return;
+      setState(() => _success = true);
+      HapticFeedback.lightImpact();
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        await Future<void>.delayed(const Duration(milliseconds: 380));
+      }
+      if (!mounted) return;
+      final box = _button.currentContext?.findRenderObject() as RenderBox?;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => user['is_first_login'] == true
+        portal(
+          context,
+          user['is_first_login'] == true
               ? ChangePasswordScreen(user: user, isForced: true)
               : HomeScreen(user: user),
+          origin: box?.localToGlobal(box.size.center(Offset.zero)),
         ),
       );
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+          _success = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final brand = Theme.of(context).colorScheme.primary;
-    final height = MediaQuery.sizeOf(context).height;
+    final theme = Theme.of(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final duration = Duration(milliseconds: reduced ? 0 : 800);
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    constraints: BoxConstraints(
-                      minHeight: height < 690 ? 215 : 270,
+      body: OrbitSky(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (_, bounds) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: bounds.maxHeight),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 28,
                     ),
-                    padding: const EdgeInsets.fromLTRB(28, 28, 28, 40),
-                    decoration: BoxDecoration(
-                      color: brand,
-                      borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(34),
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          right: -84,
-                          top: -100,
-                          child: _Orbit(size: 240),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: TweenAnimationBuilder<double>(
+                        duration: duration,
+                        tween: Tween(begin: 0, end: 1),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, t, form) => ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            40 + 160 * (1 - t),
+                          ),
+                          child: Align(
+                            widthFactor: .21 + .79 * t,
+                            heightFactor: .16 + .84 * t,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surface,
+                                borderRadius: BorderRadius.circular(36),
+                              ),
+                              padding: const EdgeInsets.fromLTRB(
+                                26,
+                                32,
+                                26,
+                                30,
+                              ),
+                              child: Transform.translate(
+                                offset: Offset(0, 22 * (1 - t)),
+                                child: Opacity(
+                                  opacity: ((t - .4) / .6).clamp(0, 1),
+                                  child: form,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                        Positioned(
-                          right: -24,
-                          bottom: -104,
-                          child: _Orbit(size: 160),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Row(
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.all(7),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(15),
-                                  ),
-                                  child: const BrandLogo(size: 37),
-                                ),
+                                const BrandLogo(size: 46),
                                 const SizedBox(width: 12),
-                                const Expanded(
+                                Expanded(
                                   child: BrandName(
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                    style: theme.textTheme.titleLarge,
                                   ),
                                 ),
                               ],
                             ),
-                            SizedBox(height: height < 690 ? 26 : 48),
+                            const SizedBox(height: 34),
                             Text(
-                              'HARI YANG BAIK DIMULAI DI SINI',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.72),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.7,
+                              'Selamat datang',
+                              style: theme.textTheme.headlineLarge,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Masuk untuk memulai hari kerja Anda.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(height: 9),
-                            const Text(
-                              'Hadir tepat.\nLanjutkan harimu.',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 31,
-                                height: 1.13,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.9,
+                            const SizedBox(height: 30),
+                            _Enter(
+                              delay: .32,
+                              child: AutofillGroup(
+                                child: Column(
+                                  children: [
+                                    TextField(
+                                      controller: _codeCtrl,
+                                      autofillHints: const [
+                                        AutofillHints.username,
+                                      ],
+                                      textInputAction: TextInputAction.next,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Username atau ID Karyawan',
+                                        prefixIcon: Icon(Icons.badge_outlined),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    TextField(
+                                      controller: _passCtrl,
+                                      obscureText: _obscure,
+                                      autofillHints: const [
+                                        AutofillHints.password,
+                                      ],
+                                      onSubmitted: (_) => _login(),
+                                      decoration: InputDecoration(
+                                        labelText: 'Kata sandi',
+                                        prefixIcon: const Icon(
+                                          Icons.lock_outline_rounded,
+                                        ),
+                                        suffixIcon: IconButton(
+                                          tooltip: _obscure
+                                              ? 'Tampilkan kata sandi'
+                                              : 'Sembunyikan kata sandi',
+                                          onPressed: () => setState(
+                                            () => _obscure = !_obscure,
+                                          ),
+                                          icon: Icon(
+                                            _obscure
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: TweenAnimationBuilder<double>(
+                                  key: ValueKey(_error),
+                                  duration: Duration(
+                                    milliseconds: reduced ? 0 : 350,
+                                  ),
+                                  tween: Tween(begin: 0, end: 1),
+                                  builder: (_, v, child) => Transform.translate(
+                                    offset: Offset(
+                                      math.sin(v * math.pi * 6) * 6 * (1 - v),
+                                      0,
+                                    ),
+                                    child: child,
+                                  ),
+                                  child: Text(
+                                    _error!,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 26),
+                            LayoutBuilder(
+                              builder: (_, b) => Center(
+                                child: AnimatedContainer(
+                                  key: _button,
+                                  duration: Duration(
+                                    milliseconds: reduced ? 0 : 270,
+                                  ),
+                                  curve: Curves.easeInOutCubic,
+                                  width: _loading ? 56 : b.maxWidth,
+                                  height: 56,
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      shape: const StadiumBorder(),
+                                      padding: EdgeInsets.zero,
+                                    ),
+                                    onPressed: _login,
+                                    child: _success
+                                        ? const Icon(Icons.check_rounded)
+                                        : _loading
+                                        ? const SizedBox.square(
+                                            dimension: 22,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text('Masuk'),
+                                              SizedBox(width: 10),
+                                              Icon(
+                                                Icons.arrow_forward_rounded,
+                                                size: 20,
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 30, 28, 28),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Masuk ke akun',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          const SizedBox(height: 5),
-                          const Text(
-                            'Gunakan ID karyawan untuk mencatat kehadiran.',
-                            style: TextStyle(
-                              color: AppTheme.muted,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 27),
-                          const Text(
-                            'ID KARYAWAN',
-                            style: TextStyle(
-                              color: AppTheme.ink,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 9),
-                          TextField(
-                            controller: _codeCtrl,
-                            textCapitalization: TextCapitalization.characters,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              hintText: 'Contoh: CHK-001',
-                              prefixIcon: Icon(Icons.badge_outlined),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          const Text(
-                            'KATA SANDI',
-                            style: TextStyle(
-                              color: AppTheme.ink,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 9),
-                          TextField(
-                            controller: _passCtrl,
-                            obscureText: _obscure,
-                            onSubmitted: (_) => _loading ? null : _login(),
-                            decoration: InputDecoration(
-                              hintText: 'Masukkan kata sandi',
-                              prefixIcon: const Icon(
-                                Icons.lock_outline_rounded,
-                              ),
-                              suffixIcon: IconButton(
-                                tooltip: _obscure
-                                    ? 'Tampilkan kata sandi'
-                                    : 'Sembunyikan kata sandi',
-                                icon: Icon(
-                                  _obscure
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
-                                onPressed: () =>
-                                    setState(() => _obscure = !_obscure),
-                              ),
-                            ),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF1F2),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.error_outline_rounded,
-                                    color: Color(0xFFB4233A),
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      _error!,
-                                      style: const TextStyle(
-                                        color: Color(0xFF9F1D31),
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 28),
-                          FilledButton(
-                            onPressed: _loading ? null : _login,
-                            child: _loading
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text('Masuk'),
-                                      SizedBox(width: 10),
-                                      Icon(
-                                        Icons.arrow_forward_rounded,
-                                        size: 19,
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                          const SizedBox(height: 21),
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.verified_user_outlined,
-                                color: AppTheme.muted,
-                                size: 16,
-                              ),
-                              SizedBox(width: 7),
-                              Text(
-                                'Akses aman untuk tim Anda',
-                                style: TextStyle(
-                                  color: AppTheme.muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -301,35 +288,21 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _Orbit extends StatelessWidget {
-  final double size;
-  const _Orbit({required this.size});
-
+class _Enter extends StatelessWidget {
+  const _Enter({required this.delay, required this.child});
+  final double delay;
+  final Widget child;
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 1.5,
-        ),
-      ),
-      child: Center(
-        child: Container(
-          width: size * 0.65,
-          height: size * 0.65,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.09),
-              width: 1.5,
-            ),
-          ),
-        ),
-      ),
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration: Duration(
+      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 920,
+    ),
+    tween: Tween(begin: 0, end: 1),
+    curve: Interval(delay, 1, curve: Curves.easeOutCubic),
+    child: child,
+    builder: (_, v, form) => Opacity(
+      opacity: v,
+      child: Transform.translate(offset: Offset(0, 32 * (1 - v)), child: form),
     ),
   );
 }

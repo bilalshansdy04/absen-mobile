@@ -50,6 +50,7 @@ void main() {
               'server_time_wib': '2026-11-28T07:30:00+07:00',
               'today_date': '2026-11-28',
               'status': 'NOT_CHECKED_IN',
+              'features': {'nameRequests': false, 'notifications': false},
               'today_log': null,
               'unread_notifications_count': 2,
               'user': {
@@ -68,6 +69,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: LoginScreen()),
       );
+      await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField).at(0), 'MBR-014');
       await tester.enterText(find.byType(TextField).at(1), 'Presensi#014');
@@ -88,6 +90,11 @@ void main() {
       expect(find.text('Budi Santoso'), findsOneWidget);
       expect(find.text('Mulai Check-In'), findsOneWidget);
       expect(find.text('Beranda'), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_outlined), findsNothing);
+      await tester.tap(find.byIcon(Icons.person_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajukan Perubahan Nama'), findsNothing);
+      expect(find.text('Ubah Kata Sandi'), findsOneWidget);
     },
   );
 
