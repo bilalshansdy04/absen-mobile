@@ -1,3 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+import 'attendance_view.dart';
+import '../orbit.dart';
+
 import 'dart:io';
 
 import 'package:camera/camera.dart';
@@ -8,11 +15,21 @@ import 'package:geolocator/geolocator.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../services/api_service.dart';
+import '../services/offline_queue.dart';
 
 class CameraAttendanceScreen extends StatefulWidget {
   final String action; // 'check-in' or 'check-out'
 
-  const CameraAttendanceScreen({super.key, required this.action});
+  final Map<String, dynamic>? geofence;
+  final OfflineQueue? queue;
+  final bool offline;
+  const CameraAttendanceScreen({
+    super.key,
+    required this.action,
+    this.geofence,
+    this.queue,
+    this.offline = false,
+  });
 
   @override
   State<CameraAttendanceScreen> createState() => _CameraAttendanceScreenState();
@@ -26,6 +43,20 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
   String? _blockingError;
 
   Position? _position;
+  DateTime? _capturedAt;
+  DateTime? _recorded;
+  double? _distance;
+  Timer? _returnTimer;
+  String get _title => widget.action == 'check-in' ? 'Check-In' : 'Check-Out';
+  Future<void> _discard(File? file) async {
+    if (file == null) return;
+    try {
+      await file.delete();
+    } on FileSystemException {
+      return;
+    }
+  }
+
   String _address = 'Mengambil alamat...';
   File? _capturedFile;
 
@@ -37,6 +68,8 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
 
   @override
   void dispose() {
+    _returnTimer?.cancel();
+    _discard(_capturedFile);
     _cameraController?.dispose();
     super.dispose();
   }
@@ -48,9 +81,12 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
     });
 
     try {
+      await _cameraController?.dispose();
+      _cameraController = null;
       // 1. Validasi layanan lokasi & izin GPS
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
+        if (!mounted) return;
         setState(() {
           _blockingError =
               'Layanan GPS nonaktif. Aktifkan lokasi terlebih dahulu.';
@@ -65,6 +101,7 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
         setState(() {
           _blockingError = 'Izin lokasi ditolak. Aplikasi wajib mengakses GPS untuk presensi.';
           _initializing = false;
@@ -75,11 +112,13 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 18),
         ),
       );
 
       // 2. Anti-Fake GPS check (position.isMocked)
       if (pos.isMocked) {
+        if (!mounted) return;
         setState(() {
           _blockingError = 'Terdeteksi penggunaan Lokasi Palsu (Fake GPS). Proses presensi diblokir.';
           _initializing = false;
@@ -87,14 +126,36 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
         return;
       }
 
+      final site = widget.geofence;
+      if (site != null) {
+        final meters = Geolocator.distanceBetween(
+          pos.latitude,
+          pos.longitude,
+          (site['lat'] as num).toDouble(),
+          (site['lng'] as num).toDouble(),
+        );
+        _distance = meters;
+        final radius = site['radius'] as num;
+        if (meters > radius) {
+          if (!mounted) return;
+          setState(() {
+            _blockingError =
+                'Di luar area presensi. Jarak Anda ${meters.ceil()} m, batas $radius m. Dekati lokasi lalu coba lagi.';
+            _initializing = false;
+          });
+          return;
+        }
+      }
+      if (!mounted) return;
       _position = pos;
+      _address =
+          '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
 
       // 3. Reverse geocoding di perangkat mobile
       try {
-        final placemarks = await Geocoding().placemarkFromCoordinates(
-          pos.latitude,
-          pos.longitude,
-        );
+        final placemarks = await Geocoding()
+            .placemarkFromCoordinates(pos.latitude, pos.longitude)
+            .timeout(const Duration(seconds: 4));
         if (placemarks.isNotEmpty) {
           final p = placemarks.first;
           final parts = [
@@ -112,8 +173,10 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
       }
 
       // 4. Inisialisasi kamera depan in-app
+      if (!mounted) return;
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
+        if (!mounted) return;
         setState(() {
           _blockingError = 'Kamera tidak ditemukan pada perangkat.';
           _initializing = false;
@@ -131,7 +194,12 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
         ResolutionPreset.high,
         enableAudio: false,
       );
-      await controller.initialize();
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        rethrow;
+      }
 
       if (!mounted) {
         await controller.dispose();
@@ -143,8 +211,11 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
         _initializing = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _blockingError = 'Gagal mengakses kamera/lokasi: $e';
+        _blockingError = e is TimeoutException
+            ? 'GPS belum mendapat posisi. Coba di tempat yang lebih terbuka.'
+            : 'Kamera atau lokasi belum tersedia. Periksa izin di pengaturan perangkat.';
         _initializing = false;
       });
     }
@@ -154,10 +225,27 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
 
+    if (_capturing) return;
+    HapticFeedback.mediumImpact();
     setState(() => _capturing = true);
+    File? raw;
+    File? pending;
 
     try {
+      if (DateTime.now().difference(_position!.timestamp).inSeconds > 60) {
+        await _prepareLocationAndCamera();
+        if (mounted && _blockingError == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Lokasi diperbarui. Silakan ambil foto.'),
+            ),
+          );
+        }
+        return;
+      }
+      final taken = DateTime.now();
       final rawFile = await controller.takePicture();
+      raw = File(rawFile.path);
       final tempDir = await getTemporaryDirectory();
       final targetPath =
           '${tempDir.path}/presensi_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -177,6 +265,7 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
       }
 
       final file = File(compressed.path);
+      pending = file;
       final bytes = await file.length();
       // Tolak di frontend jika masih > 1.5 MB (mitigasi limit 4.5 MB Vercel)
       if (bytes > 1536 * 1024) {
@@ -186,7 +275,11 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
       }
 
       if (!mounted) return;
-      setState(() => _capturedFile = file);
+      setState(() {
+        _capturedAt = taken;
+        _capturedFile = file;
+      });
+      pending = null;
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -196,6 +289,8 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
         ),
       );
     } finally {
+      _discard(raw);
+      _discard(pending);
       if (mounted) setState(() => _capturing = false);
     }
   }
@@ -203,383 +298,188 @@ class _CameraAttendanceScreenState extends State<CameraAttendanceScreen> {
   Future<void> _uploadPhoto() async {
     final file = _capturedFile;
     final pos = _position;
-    if (file == null || pos == null) return;
+    if (_submitting || file == null || pos == null) return;
 
     setState(() => _submitting = true);
 
     try {
-      await ApiService.submitAttendance(
+      final queue = widget.queue;
+      if (queue != null) {
+        final time = _capturedAt!;
+        String id;
+        try {
+          id = await queue.enqueue(
+            action: widget.action,
+            file: file,
+            captured: time,
+            lat: pos.latitude,
+            lng: pos.longitude,
+            address: _address,
+            offline: widget.offline,
+          );
+        } on ApiException {
+          rethrow;
+        } catch (_) {
+          throw ApiException(
+            'Foto belum tersimpan. Periksa ruang penyimpanan HP lalu coba lagi.',
+          );
+        }
+        var message = 'Tersimpan di HP · Menunggu sinkronisasi';
+        try {
+          if (!widget.offline) {
+            await queue.send().timeout(const Duration(seconds: 7));
+          }
+          final row = (await queue.entries()).firstWhere((r) => r['id'] == id);
+          if (row['state'] == 'synced') {
+            if (!mounted) return;
+            HapticFeedback.lightImpact();
+            setState(() => _recorded = time);
+            _returnTimer = Timer(const Duration(seconds: 3), _finish);
+            return;
+          }
+          if (row['state'] == 'review') {
+            message = 'Foto diterima · Menunggu tinjauan admin';
+          }
+          if (row['state'] == 'failed') message = row['reason'];
+        } catch (_) {}
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+        _finish();
+        return;
+      }
+      final result = await ApiService.submitAttendance(
         action: widget.action,
         photoFile: file,
         lat: pos.latitude,
         lng: pos.longitude,
         address: _address,
-      );
+      ).timeout(const Duration(seconds: 45));
 
       if (!mounted) return;
+      final stamp =
+          result[widget.action == 'check-in' ? 'check_in_at' : 'check_out_at'];
+      final time = DateTime.tryParse(stamp?.toString() ?? '');
+      if (result['ok'] != true || time == null) throw const FormatException();
+      HapticFeedback.lightImpact();
+      setState(() => _recorded = time);
+      _returnTimer = Timer(const Duration(seconds: 3), _finish);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.action == 'check-in'
-                ? 'Check-In berhasil dicatat!'
-                : 'Check-Out berhasil dicatat!',
+            e is ApiException ? e.message : 'Belum ada konfirmasi. Periksa riwayat sebelum mengirim ulang.',
           ),
         ),
       );
-      Navigator.of(context).pop(true);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFFB91C1C),
-          content: Text(e.toString()),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  void _finish() {
+    _returnTimer?.cancel();
+    if (mounted) Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.action == 'check-in' ? 'Check-In' : 'Check-Out';
-    final primary = Theme.of(context).colorScheme.primary;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFF101A2D),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF101A2D),
-        foregroundColor: Colors.white,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
-            const Text(
-              'Verifikasi kehadiran',
-              style: TextStyle(fontSize: 11, color: Colors.white60),
-            ),
-          ],
-        ),
+    final file = _capturedFile;
+    final busy = _submitting || _capturing;
+    return PopScope<bool>(
+      canPop: !busy,
+      child: Scaffold(
+        backgroundColor: const Color(0xff0c1221),
+        body: _recorded != null
+            ? AttendanceSuccess(
+                title: _title,
+                recorded: _recorded!,
+                onClose: _finish,
+              )
+            : _initializing || _blockingError != null
+            ? _status(context)
+            : AttendanceView(
+                title: _title,
+                address: _address,
+                accuracy: _position!.accuracy,
+                distance: _distance,
+                capturedAt: _capturedAt,
+                busy: busy,
+                onCapture: _capturePhoto,
+                onSend: _uploadPhoto,
+                onRetake: () {
+                  setState(() {
+                    _capturedFile = null;
+                    _capturedAt = null;
+                  });
+                  _discard(file);
+                },
+                picture: file == null
+                    ? _liveCamera(context)
+                    : Image.file(file, fit: BoxFit.contain),
+              ),
       ),
-      body: _initializing
-          ? const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(color: Colors.white),
-                  SizedBox(height: 12),
-                  Text(
-                    'Memverifikasi GPS & kamera depan...',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                ],
-              ),
-            )
-          : _blockingError != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      color: Colors.amber,
-                      size: 56,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      _blockingError!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontSize: 15),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _prepareLocationAndCamera,
-                      child: const Text('Coba Lagi'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 15, 22, 14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 29,
-                        height: 29,
-                        decoration: BoxDecoration(
-                          color: primary,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            '01',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'Pastikan wajah terlihat jelas di dalam bingkai',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 3 / 4,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
-                              child: _capturedFile != null
-                                  ? Image.file(
-                                      _capturedFile!,
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Builder(
-                                      builder: (_) {
-                                        final previewSize = _cameraController!
-                                            .value
-                                            .previewSize;
-                                        if (previewSize == null) {
-                                          return CameraPreview(
-                                            _cameraController!,
-                                          );
-                                        }
-                                        return FittedBox(
-                                          fit: BoxFit.cover,
-                                          clipBehavior: Clip.hardEdge,
-                                          child: SizedBox(
-                                            width: previewSize.height,
-                                            height: previewSize.width,
-                                            child: CameraPreview(
-                                              _cameraController!,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
-                            IgnorePointer(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.58),
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              left: 14,
-                              bottom: 14,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 11,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xB0101A2D),
-                                  borderRadius: BorderRadius.circular(30),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      _capturedFile == null
-                                          ? Icons.camera_alt_outlined
-                                          : Icons.check_circle_outline,
-                                      color: Colors.white,
-                                      size: 14,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      _capturedFile == null
-                                          ? 'Kamera depan'
-                                          : 'Foto siap dikirim',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF19263C),
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(27),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.location_on_outlined,
-                            color: Colors.white70,
-                            size: 19,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'LOKASI TERDETEKSI',
-                                  style: TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  _address,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      if (_capturedFile == null)
-                        FilledButton.icon(
-                          onPressed: _capturing ? null : _capturePhoto,
-                          icon: _capturing
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.camera_alt_rounded),
-                          label: Text(
-                            _capturing ? 'Memproses foto...' : 'Ambil Foto',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primary,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        )
-                      else
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _submitting
-                                    ? null
-                                    : () =>
-                                          setState(() => _capturedFile = null),
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('Ambil Ulang'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  side: const BorderSide(color: Colors.white54),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 16,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: _submitting ? null : _uploadPhoto,
-                                icon: _submitting
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : const Icon(Icons.cloud_upload_rounded),
-                                label: Text(
-                                  _submitting
-                                      ? 'Mengunggah...'
-                                      : 'Upload Presensi',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: primary,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 16,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
     );
   }
+
+  Widget _liveCamera(BuildContext context) {
+    final controller = _cameraController!;
+    final size = controller.value.previewSize!;
+    final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        width: portrait ? size.height : size.width,
+        height: portrait ? size.width : size.height,
+        child: CameraPreview(controller),
+      ),
+    );
+  }
+
+  Widget _status(BuildContext context) => OrbitSky(
+    child: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_initializing)
+                const CircularProgressIndicator(color: Colors.white)
+              else
+                const Icon(
+                  Icons.location_off_outlined,
+                  color: Colors.white,
+                  size: 54,
+                ),
+              const SizedBox(height: 24),
+              Text(
+                _blockingError ?? 'Memeriksa lokasi dan kamera…',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 22),
+              if (!_initializing)
+                FilledButton.tonal(
+                  onPressed: _prepareLocationAndCamera,
+                  child: const Text('Coba lagi'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.maybePop(context),
+                child: const Text(
+                  'Kembali',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
