@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+
 import '../config/api_config.dart';
+import 'shift_reminders.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -24,6 +27,30 @@ class ApiService {
   static String? inMemoryTokenOverride;
   static bool skipSecureStorage = false;
 
+  static Future<Map<String, dynamic>> cachedFeatures(String userId) async {
+    if (skipSecureStorage) return {};
+    try {
+      final base = await ApiConfig.getBaseUrl();
+      final data = await _storage.read(key: 'features:$base:$userId');
+      if (data != null) return jsonDecode(data) as Map<String, dynamic>;
+    } catch (_) {}
+    return {};
+  }
+
+  static Future<void> cacheFeatures(
+    String userId,
+    Map<String, dynamic> features,
+  ) async {
+    if (skipSecureStorage) return;
+    try {
+      final base = await ApiConfig.getBaseUrl();
+      await _storage.write(
+        key: 'features:$base:$userId',
+        value: jsonEncode(features),
+      );
+    } catch (_) {}
+  }
+
   static Future<String?> getToken() async {
     if (inMemoryTokenOverride != null) return inMemoryTokenOverride;
     if (skipSecureStorage) return null;
@@ -31,6 +58,7 @@ class ApiService {
   }
 
   static Future<void> saveToken(String token) async {
+    await ShiftReminders.sync([]);
     inMemoryTokenOverride = token;
     if (skipSecureStorage) return;
     try {
@@ -39,6 +67,7 @@ class ApiService {
   }
 
   static Future<void> clearToken() async {
+    await ShiftReminders.sync([]);
     inMemoryTokenOverride = null;
     if (skipSecureStorage) return;
     try {
@@ -62,8 +91,9 @@ class ApiService {
     final err = (body is Map && body['error'] != null)
         ? body['error'].toString()
         : 'Terjadi kesalahan (HTTP ${res.statusCode})';
-    final code =
-        (body is Map && body['code'] != null) ? body['code'].toString() : null;
+    final code = (body is Map && body['code'] != null)
+        ? body['code'].toString()
+        : null;
     throw ApiException(err, statusCode: res.statusCode, code: code);
   }
 
@@ -76,7 +106,7 @@ class ApiService {
       Uri.parse('$baseUrl/api/v1/auth/login'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
-        'employee_code': employeeCode.trim().toUpperCase(),
+        'employee_code': employeeCode.trim(),
         'password': password,
         'client': 'mobile',
       }),
@@ -116,6 +146,58 @@ class ApiService {
       headers: await _authHeaders(),
     );
     return _decodeResponse(res) as Map<String, dynamic>;
+  }
+
+  static Future<({List<Map<String, dynamic>> history, List<String> missing})>
+  getRecap(String month) async {
+    final base = await ApiConfig.getBaseUrl();
+    final res = await httpClient
+        .get(
+          Uri.parse('$base/api/v1/attendance/recap?month=$month'),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 8));
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    if (data['month'] != month) throw const FormatException();
+    return (
+      history: (data['history'] as List).cast<Map<String, dynamic>>(),
+      missing: (data['missing'] as List? ?? []).cast<String>(),
+    );
+  }
+
+  static Future<Map<String, dynamic>> teamToday() async {
+    final base = await ApiConfig.getBaseUrl();
+    final response = await httpClient
+        .get(
+          Uri.parse('$base/api/v1/attendance/team'),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+    return _decodeResponse(response) as Map<String, dynamic>;
+  }
+
+  static Future<List<Map<String, dynamic>>> staffRequests() async {
+    final base = await ApiConfig.getBaseUrl();
+    final response = await httpClient
+        .get(
+          Uri.parse('$base/api/v1/attendance/requests'),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 10));
+    return (_decodeResponse(response)['requests'] as List)
+        .cast<Map<String, dynamic>>();
+  }
+
+  static Future<void> requestAttendance(Map<String, String> form) async {
+    final base = await ApiConfig.getBaseUrl();
+    final response = await httpClient
+        .post(
+          Uri.parse('$base/api/v1/attendance/requests'),
+          headers: await _authHeaders(),
+          body: jsonEncode(form),
+        )
+        .timeout(const Duration(seconds: 15));
+    _decodeResponse(response);
   }
 
   static Future<List<Map<String, dynamic>>> getNameRequests() async {
