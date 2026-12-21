@@ -14,7 +14,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'config/branding.dart';
 import 'config/app_theme.dart';
 import 'screens/change_password_screen.dart';
-import 'screens/home_screen.dart';
+import 'screens/account_home.dart';
 import 'screens/login_screen.dart';
 import 'services/api_service.dart';
 
@@ -78,7 +78,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen> {
       if (user['is_first_login'] == true) {
         _goTo(ChangePasswordScreen(user: user, isForced: true));
       } else {
-        _goTo(HomeScreen(user: user));
+        _goTo(accountHome(user));
       }
     } on ApiException catch (e) {
       if (e.statusCode == 401) await ApiService.clearToken();
@@ -97,7 +97,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen> {
       final q = await OfflineQueue.current();
       final data = await q?.cached();
       if (data != null) {
-        _goTo(HomeScreen(user: data['user']));
+        _goTo(accountHome(data['user']));
         return;
       }
     } catch (_) {}

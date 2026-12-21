@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import '../config/branding.dart';
 import '../services/api_service.dart';
 import 'change_password_screen.dart';
-import 'home_screen.dart';
+import 'account_home.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
           context,
           user['is_first_login'] == true
               ? ChangePasswordScreen(user: user, isForced: true)
-              : HomeScreen(user: user),
+              : accountHome(user),
           origin: box?.localToGlobal(box.size.center(Offset.zero)),
         ),
       );

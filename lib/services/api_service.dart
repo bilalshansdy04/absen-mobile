@@ -97,6 +97,44 @@ class ApiService {
     throw ApiException(err, statusCode: res.statusCode, code: code);
   }
 
+  static Future<Map<String, dynamic>> getAdminAttendance(int page) async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final response = await httpClient
+        .get(
+          Uri.parse('$baseUrl/api/v1/admin/logs?page=$page&limit=20'),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decodeResponse(response) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getAdminRequests() async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final response = await httpClient
+        .get(
+          Uri.parse('$baseUrl/api/v1/admin/requests'),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decodeResponse(response) as Map<String, dynamic>;
+  }
+
+  static Future<void> decideAdminRequest(
+    String id,
+    bool accept,
+    String note,
+  ) async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final response = await httpClient
+        .post(
+          Uri.parse('$baseUrl/api/v1/admin/requests'),
+          headers: await _authHeaders(),
+          body: jsonEncode({'id': id, 'accept': accept, 'note': note}),
+        )
+        .timeout(const Duration(seconds: 12));
+    _decodeResponse(response);
+  }
+
   static Future<Map<String, dynamic>> login(
     String employeeCode,
     String password,

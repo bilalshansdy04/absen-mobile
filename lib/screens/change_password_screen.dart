@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
 import '../services/api_service.dart';
-import 'home_screen.dart';
+import 'account_home.dart';
 import 'login_screen.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -63,7 +63,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
       if (widget.isForced) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => HomeScreen(user: widget.user)),
+          MaterialPageRoute(builder: (_) => accountHome(widget.user)),
         );
       } else {
         Navigator.of(context).pop();
