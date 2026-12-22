@@ -12,7 +12,7 @@ class Branding extends ChangeNotifier with WidgetsBindingObserver {
   static const _storage = FlutterSecureStorage();
   static const _cacheKey = 'presensi_branding';
 
-  String name = 'CN Presensi';
+  String name = 'AbsenKU';
   Color primary = const Color(0xFF047857);
   Color background = const Color(0xFFF8FAFC);
   String? logoUrl;
@@ -91,7 +91,7 @@ class BrandLogo extends StatelessWidget {
               borderRadius: BorderRadius.circular(size / 5),
             ),
             child: Icon(
-              Icons.where_to_vote_rounded,
+              Icons.event_available_rounded,
               size: size * 0.58,
               color: Branding.instance.primary,
             ),
