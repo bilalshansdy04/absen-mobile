@@ -80,7 +80,9 @@ void main() {
     expect(requests, isEmpty);
     await tester.enterText(find.byType(TextField), 'Acara keluarga');
     await tap('Kirim pengajuan');
-    expect(find.text('Menunggu'), findsOneWidget);
+    expect(find.text('Menunggu'), findsNWidgets(2));
+    expect(find.text('Disetujui'), findsOneWidget);
+    expect(find.text('Ditolak'), findsOneWidget);
     expect(find.text('Acara keluarga'), findsOneWidget);
     expect(requests.length, 1);
   });

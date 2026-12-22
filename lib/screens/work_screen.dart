@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../orbit.dart';
+import 'status_filter.dart';
 import '../config/branding.dart';
 import '../services/api_service.dart';
 import '../services/offline_queue.dart';
@@ -212,7 +213,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
   List<Entry> rows = [];
   bool loading = true;
   int tab = 0;
-  static const statuses = ['Menunggu', 'Disetujui', 'Ditolak'];
+
   String? error;
   @override
   void initState() {
@@ -229,7 +230,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
       error = null;
     });
     try {
-      final data = await ApiService.getMyRequests(status: statuses[tab]);
+      final data = await ApiService.getMyRequests(status: requestStatuses[tab]);
       if (mounted && generation == current) {
         setState(() => rows = (data['requests'] as List).cast<Entry>());
       }
@@ -286,32 +287,12 @@ class _RequestsScreenState extends State<RequestsScreen> {
             label: const Text('Buat pengajuan'),
           ),
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 8,
-            children: List.generate(
-              statuses.length,
-              (index) => Tooltip(
-                message: statuses[index],
-                child: ChoiceChip(
-                  avatar: Icon(
-                    const [
-                      Icons.schedule,
-                      Icons.check_circle_outline,
-                      Icons.cancel_outlined,
-                    ][index],
-                    size: 18,
-                  ),
-                  label: Text('${index + 1}'),
-                  selected: tab == index,
-                  onSelected: (_) {
-                    if (tab != index) {
-                      tab = index;
-                      load();
-                    }
-                  },
-                ),
-              ),
-            ),
+          StatusFilter(
+            value: requestStatuses[tab],
+            onChanged: (status) {
+              tab = requestStatuses.indexOf(status);
+              load();
+            },
           ),
           const SizedBox(height: 18),
           if (loading)
@@ -327,11 +308,13 @@ class _RequestsScreenState extends State<RequestsScreen> {
             Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Belum ada pengajuan yang ${statuses[tab].toLowerCase()}.',
+                'Belum ada pengajuan yang ${requestStatuses[tab].toLowerCase()}.',
                 textAlign: TextAlign.center,
               ),
             ),
-          for (final r in rows.where((r) => r['status'] == statuses[tab]))
+          for (final r in rows.where(
+            (r) => r['status'] == requestStatuses[tab],
+          ))
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -382,7 +365,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                           builder: (_) => _ApprovalTicket(request: r),
                         ),
                         icon: const Icon(Icons.confirmation_number_outlined),
-                        label: const Text('Lihat karcis persetujuan'),
+                        label: const Text('Detail'),
                       ),
                     ],
                   ],
