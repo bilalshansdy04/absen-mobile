@@ -1,6 +1,28 @@
 # Changelog
 
-Seluruh perubahan penting pada aplikasi mobile **Presensi Lapangan** (`absen-cn-mobile`) dicatat di sini.
+Seluruh perubahan penting aplikasi mobile **AbsenKU** dicatat di sini.
+
+## [AbsenKU 1.1.1 build 3] — 2026-12-22
+
+### Tampilan dan akun
+
+- Nama **AbsenKU** serta ikon kalender dengan tanda centang tampil di launcher, layar pembuka, dan info aplikasi Android.
+- Tampilan Orbit memperbarui login, beranda, kamera, dan riwayat. Nama, logo, dan warna di dalam aplikasi tetap mengikuti branding dari web.
+- Login menerima username atau ID karyawan. Aplikasi menyesuaikan fitur berdasarkan hak akses akun.
+- Mode Admin menampilkan ringkasan kehadiran dan menyediakan persetujuan pengajuan pekerja.
+
+### Presensi dan tim
+
+- Presensi offline masuk antrean terenkripsi di perangkat dan disinkronkan saat koneksi tersedia, jika fitur diaktifkan.
+- Karyawan bisa melihat rekap, jadwal shift, pengingat, dan pengajuan sesuai izin akun.
+- Pemantauan kehadiran mengikuti cakupan akses tim, divisi, cabang, atau perusahaan.
+
+### Build dan pemasangan
+
+- APK release untuk uji coba mendukung Android 7.0 ke atas dan memakai tanda tangan debug.
+- API demo bawaan mengarah ke [absen-web-seven.vercel.app](https://absen-web-seven.vercel.app/).
+- Konfigurasi Gradle membatasi heap menjadi 3 GB dan worker menjadi dua. Pada build ini, puncak Java terukur 2,33 GiB dan seluruh proses build 2,50 GiB.
+- Pengguna dari APK uji coba dengan tanda tangan yang sama bisa memasang versi ini sebagai pembaruan.
 
 ## [v1.1.1] - 2026-11-29
 ### Perbaikan & Rilis
