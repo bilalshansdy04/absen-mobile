@@ -5,7 +5,7 @@ class ApiConfig {
   static const _baseUrlKey = 'api_base_url';
   static const String _defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://absen-cn-web-admin.vercel.app',
+    defaultValue: 'https://absen-web-seven.vercel.app',
   );
 
   static String? baseUrlOverride;
