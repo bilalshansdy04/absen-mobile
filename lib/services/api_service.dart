@@ -51,6 +51,12 @@ class ApiService {
     } catch (_) {}
   }
 
+  static Future<http.Response> getAuthenticatedImage(String url) async {
+    return httpClient
+        .get(Uri.parse(url), headers: await _authHeaders())
+        .timeout(const Duration(seconds: 20));
+  }
+
   static Future<String?> getToken() async {
     if (inMemoryTokenOverride != null) return inMemoryTokenOverride;
     if (skipSecureStorage) return null;

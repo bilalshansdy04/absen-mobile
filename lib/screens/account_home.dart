@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../services/api_service.dart';
@@ -136,24 +137,41 @@ class _AdminHomeState extends State<AdminHome> {
             if (fileId != null && fileId.isNotEmpty) ...[
               const SizedBox(height: 10),
               GestureDetector(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => Dialog(
-                    child: InteractiveViewer(
-                      child: Image.network(
-                        '$baseUrl/api/v1/admin/photos/${Uri.encodeComponent(fileId)}',
+                child: FutureBuilder<http.Response>(
+                  future: ApiService.getAuthenticatedImage(
+                    '$baseUrl/api/v1/admin/photos/${Uri.encodeComponent(fileId)}',
+                  ),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const SizedBox(
+                        height: 180,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    if (!snapshot.hasData || snapshot.data!.statusCode != 200) {
+                      return const SizedBox(
+                        height: 180,
+                        child: Center(child: Text('Foto tidak tersedia')),
+                      );
+                    }
+                    final bytes = snapshot.data!.bodyBytes;
+                    return GestureDetector(
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => Dialog(
+                          child: InteractiveViewer(
+                            child: Image.memory(bytes, fit: BoxFit.contain),
+                          ),
+                        ),
+                      ),
+                      child: Image.memory(
+                        bytes,
+                        height: 180,
+                        width: double.infinity,
                         fit: BoxFit.contain,
                       ),
-                    ),
-                  ),
-                ),
-                child: Image.network(
-                  '$baseUrl/api/v1/admin/photos/${Uri.encodeComponent(fileId)}',
-                  height: 180,
-                  width: double.infinity,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, error, stack) =>
-                      const Text('Foto tidak tersedia'),
+                    );
+                  },
                 ),
               ),
             ] else
