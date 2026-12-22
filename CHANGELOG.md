@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.2.2]
+
+- Beranda admin memakai tema Orbit, ringkasan kehadiran dan pencarian yang tetap aktif saat data dimuat.
+- Filter pengajuan menampilkan Menunggu, Disetujui dan Ditolak. Buka karcis melalui Detail.
+- Tombol Tolak dan Setujui berukuran seimbang dan hanya muncul untuk pengajuan menunggu.
+
 ## [v1.2.1] — 2026-12-22
 
 ### Perbaikan final UI presensi
