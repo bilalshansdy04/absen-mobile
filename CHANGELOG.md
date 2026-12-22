@@ -1,5 +1,21 @@
 # Changelog
 
+## [v1.2.1] — 2026-12-22
+
+### Perbaikan final UI presensi
+- Foto bukti admin mobile dimuat dengan header sesi aktif dan tidak lagi memakai URL gambar anonim.
+- Detail foto menampilkan loading/error yang aman dan tetap mendukung zoom.
+- Tab riwayat pengajuan memakai filter status dari server.
+- Filter kehadiran admin mendukung pencarian, rentang tanggal, Belum pulang, dan Ada foto.
+- API pengajuan admin menghormati status Menunggu, Disetujui, dan Ditolak.
+- Alamat panjang dipertahankan pada sinkronisasi dan watermark foto.
+
+### Validasi
+- Seluruh test Flutter lulus.
+- `flutter analyze --no-pub` lulus.
+- TypeScript web lulus.
+- Test regresi records web lulus.
+
 ## [Unreleased] — attendance UI plan
 
 ### Admin mobile
