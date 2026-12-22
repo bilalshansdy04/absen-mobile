@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../orbit.dart';
+import '../config/branding.dart';
 import '../services/api_service.dart';
 import '../services/offline_queue.dart';
 
@@ -210,6 +211,8 @@ class RequestsScreen extends StatefulWidget {
 class _RequestsScreenState extends State<RequestsScreen> {
   List<Entry> rows = [];
   bool loading = true;
+  int tab = 0;
+  static const statuses = ['Menunggu', 'Disetujui', 'Ditolak'];
   String? error;
   @override
   void initState() {
@@ -217,16 +220,21 @@ class _RequestsScreenState extends State<RequestsScreen> {
     load();
   }
 
+  int generation = 0;
   Future<void> load() async {
+    final current = ++generation;
     setState(() {
+      rows = [];
       loading = true;
       error = null;
     });
     try {
-      final data = await ApiService.staffRequests();
-      if (mounted) setState(() => rows = data);
+      final data = await ApiService.getMyRequests(status: statuses[tab]);
+      if (mounted && generation == current) {
+        setState(() => rows = (data['requests'] as List).cast<Entry>());
+      }
     } catch (e) {
-      if (mounted) {
+      if (mounted && generation == current) {
         setState(
           () => error = e is ApiException
               ? e.message
@@ -234,7 +242,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && generation == current) setState(() => loading = false);
     }
   }
 
@@ -249,6 +257,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
           content: Text('Pengajuan dikirim untuk ditinjau admin.'),
         ),
       );
+      tab = 0;
       await load();
     }
   }
@@ -277,16 +286,52 @@ class _RequestsScreenState extends State<RequestsScreen> {
             label: const Text('Buat pengajuan'),
           ),
           const SizedBox(height: 18),
+          Wrap(
+            spacing: 8,
+            children: List.generate(
+              statuses.length,
+              (index) => Tooltip(
+                message: statuses[index],
+                child: ChoiceChip(
+                  avatar: Icon(
+                    const [
+                      Icons.schedule,
+                      Icons.check_circle_outline,
+                      Icons.cancel_outlined,
+                    ][index],
+                    size: 18,
+                  ),
+                  label: Text('${index + 1}'),
+                  selected: tab == index,
+                  onSelected: (_) {
+                    if (tab != index) {
+                      tab = index;
+                      load();
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
           if (loading)
             const LinearProgressIndicator()
           else if (error != null)
-            Text(error!)
+            Column(
+              children: [
+                Text(error!),
+                TextButton(onPressed: load, child: const Text('Coba lagi')),
+              ],
+            )
           else if (rows.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Belum ada pengajuan.', textAlign: TextAlign.center),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Belum ada pengajuan yang ${statuses[tab].toLowerCase()}.',
+                textAlign: TextAlign.center,
+              ),
             ),
-          for (final r in rows)
+          for (final r in rows.where((r) => r['status'] == statuses[tab]))
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -328,6 +373,18 @@ class _RequestsScreenState extends State<RequestsScreen> {
                       const Divider(),
                       Text('Catatan admin · ${r["note"]}'),
                     ],
+                    if (r['status'] == 'Disetujui') ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          showDragHandle: true,
+                          builder: (_) => _ApprovalTicket(request: r),
+                        ),
+                        icon: const Icon(Icons.confirmation_number_outlined),
+                        label: const Text('Lihat karcis persetujuan'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -336,6 +393,86 @@ class _RequestsScreenState extends State<RequestsScreen> {
       ),
     ),
   );
+}
+
+class _ApprovalTicket extends StatelessWidget {
+  final Entry request;
+  const _ApprovalTicket({required this.request});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Branding.instance;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                color: brand.primary,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      brand.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Icon(Icons.verified, color: Colors.white, size: 30),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Disetujui',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      request['kind'],
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      [
+                        _date(request['first_day']),
+                        if (request['last_day'] != request['first_day'])
+                          _date(request['last_day']),
+                      ].join(' – '),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const Divider(height: 28),
+                    Text('Diajukan: ${request['created_at'] ?? '—'} WIB'),
+                    Text('Referensi: ${request['id'] ?? '—'}'),
+                    if ((request['note'] ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('Catatan admin: ${request['note']}'),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RequestForm extends StatefulWidget {

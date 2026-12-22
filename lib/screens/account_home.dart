@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/api_config.dart';
 import '../services/api_service.dart';
 import 'change_password_screen.dart';
 import 'home_screen.dart';
@@ -24,7 +25,12 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   int _page = 1;
   int _tab = 0;
+  final int _section = 0;
   bool _saving = false;
+  String _requestStatus = 'Menunggu';
+  String _search = '';
+  String _quickFilter = 'Semua';
+  DateTimeRange? _dateRange;
   late Future<Map<String, dynamic>> _data = ApiService.getAdminAttendance(1);
 
   Future<void> _load({int? tab, int? page}) async {
@@ -32,8 +38,15 @@ class _AdminHomeState extends State<AdminHome> {
       _tab = tab ?? _tab;
       _page = page ?? _page;
       _data = _tab == 0
-          ? ApiService.getAdminAttendance(_page)
-          : ApiService.getAdminRequests();
+          ? ApiService.getAdminAttendance(
+              _page,
+              query: _search,
+              startDate: _dateRange?.start.toIso8601String().substring(0, 10),
+              endDate: _dateRange?.end.toIso8601String().substring(0, 10),
+              photosOnly: _quickFilter == 'Ada foto',
+              incompleteOnly: _quickFilter == 'Belum pulang',
+            )
+          : ApiService.getAdminRequests(status: _requestStatus);
     });
     try {
       await _data;
@@ -45,6 +58,113 @@ class _AdminHomeState extends State<AdminHome> {
   String _time(Object? stamp) {
     final value = stamp?.toString() ?? '';
     return value.length >= 16 ? value.substring(11, 16) : '—';
+  }
+
+  Future<void> _showEvidence(Map<String, dynamic> row) async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                row['full_name']?.toString() ?? 'Bukti presensi',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                '${row['employee_code'] ?? ''} · ${row['attendance_date'] ?? ''}',
+              ),
+              const SizedBox(height: 16),
+              _evidencePart(
+                context,
+                baseUrl,
+                row,
+                'Masuk',
+                'check_in_at',
+                'check_in_address',
+                'check_in_tg_file_id',
+              ),
+              const SizedBox(height: 16),
+              _evidencePart(
+                context,
+                baseUrl,
+                row,
+                'Pulang',
+                'check_out_at',
+                'check_out_address',
+                'check_out_tg_file_id',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _evidencePart(
+    BuildContext context,
+    String baseUrl,
+    Map<String, dynamic> row,
+    String label,
+    String timeKey,
+    String addressKey,
+    String photoKey,
+  ) {
+    final fileId = row[photoKey]?.toString();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$label · ${_time(row[timeKey])} WIB',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              row[addressKey]?.toString().trim().isNotEmpty == true
+                  ? row[addressKey].toString()
+                  : 'Lokasi tidak tercatat',
+            ),
+            if (fileId != null && fileId.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              GestureDetector(
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => Dialog(
+                    child: InteractiveViewer(
+                      child: Image.network(
+                        '$baseUrl/api/v1/admin/photos/${Uri.encodeComponent(fileId)}',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+                child: Image.network(
+                  '$baseUrl/api/v1/admin/photos/${Uri.encodeComponent(fileId)}',
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, error, stack) =>
+                      const Text('Foto tidak tersedia'),
+                ),
+              ),
+            ] else
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Foto tidak tersedia'),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _review(Map<String, dynamic> row, bool accept) async {
@@ -125,6 +245,62 @@ class _AdminHomeState extends State<AdminHome> {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         Text(data['today']?.toString() ?? ''),
+        TextField(
+          decoration: const InputDecoration(
+            labelText: 'Cari nama atau ID',
+            prefixIcon: Icon(Icons.search),
+          ),
+          onChanged: (value) {
+            _search = value;
+            _load(page: 1);
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final filter in ['Semua', 'Belum pulang', 'Ada foto'])
+              ChoiceChip(
+                label: Text(filter),
+                selected: _quickFilter == filter,
+                onSelected: (_) {
+                  _quickFilter = filter;
+                  _load(page: 1);
+                },
+              ),
+            ActionChip(
+              label: Text(
+                _dateRange == null
+                    ? 'Pilih tanggal'
+                    : '${_dateRange!.start.toString().substring(0, 10)} – ${_dateRange!.end.toString().substring(0, 10)}',
+              ),
+              onPressed: () async {
+                final selected = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now(),
+                  initialDateRange: _dateRange,
+                );
+                if (selected != null) {
+                  _dateRange = selected;
+                  _load(page: 1);
+                }
+              },
+            ),
+          ],
+        ),
+        if (_section == 0) ...[
+          const SizedBox(height: 12),
+          LinearProgressIndicator(
+            value: (metrics['total_active_members'] as num?)?.toDouble() == 0
+                ? 0
+                : ((metrics['checked_in_today'] as num?)?.toDouble() ?? 0) /
+                      ((metrics['total_active_members'] as num?)?.toDouble() ??
+                          1),
+            minHeight: 10,
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ],
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
@@ -151,6 +327,8 @@ class _AdminHomeState extends State<AdminHome> {
               subtitle: Text(
                 "${row['employee_code']} · ${_time(row['check_in_at'])} – ${_time(row['check_out_at'])} WIB",
               ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showEvidence(Map<String, dynamic>.from(row as Map)),
             ),
           ),
         if (pages > 1)
@@ -183,6 +361,19 @@ class _AdminHomeState extends State<AdminHome> {
         Text(
           'Pengajuan pekerja',
           style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 12),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'Menunggu', label: Text('Menunggu')),
+            ButtonSegment(value: 'Disetujui', label: Text('Disetujui')),
+            ButtonSegment(value: 'Ditolak', label: Text('Ditolak')),
+          ],
+          selected: {_requestStatus},
+          onSelectionChanged: (value) {
+            setState(() => _requestStatus = value.first);
+            _load(tab: 1, page: 1);
+          },
         ),
         if (rows.isEmpty)
           ListTile(

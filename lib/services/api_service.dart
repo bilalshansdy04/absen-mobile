@@ -97,22 +97,56 @@ class ApiService {
     throw ApiException(err, statusCode: res.statusCode, code: code);
   }
 
-  static Future<Map<String, dynamic>> getAdminAttendance(int page) async {
+  static Future<Map<String, dynamic>> getAdminAttendance(
+    int page, {
+    String? query,
+    String? startDate,
+    String? endDate,
+    bool photosOnly = false,
+    bool incompleteOnly = false,
+  }) async {
     final baseUrl = await ApiConfig.getBaseUrl();
+    final params = <String, String>{'page': '$page', 'limit': '20'};
+    if (query?.trim().isNotEmpty == true) params['q'] = query!.trim();
+    if (startDate != null) params['start_date'] = startDate;
+    if (endDate != null) params['end_date'] = endDate;
+    if (photosOnly) params['photos'] = '1';
+    if (incompleteOnly) params['incomplete'] = '1';
     final response = await httpClient
         .get(
-          Uri.parse('$baseUrl/api/v1/admin/logs?page=$page&limit=20'),
+          Uri.parse('$baseUrl/api/v1/admin/logs')
+              .replace(queryParameters: params),
           headers: await _authHeaders(),
         )
         .timeout(const Duration(seconds: 12));
     return _decodeResponse(response) as Map<String, dynamic>;
   }
 
-  static Future<Map<String, dynamic>> getAdminRequests() async {
+  static Future<Map<String, dynamic>> getAdminRequests({
+    String status = 'Menunggu',
+  }) async {
     final baseUrl = await ApiConfig.getBaseUrl();
     final response = await httpClient
         .get(
-          Uri.parse('$baseUrl/api/v1/admin/requests'),
+          Uri.parse(
+            '$baseUrl/api/v1/admin/requests?status=${Uri.encodeQueryComponent(status)}',
+          ),
+          headers: await _authHeaders(),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decodeResponse(response) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getMyRequests({
+    String status = '',
+  }) async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final query = status.isEmpty
+        ? ''
+        : '?status=${Uri.encodeQueryComponent(status)}';
+    final response = await httpClient
+        .get(
+          Uri.parse('$baseUrl/api/v1/attendance/requests$query'),
           headers: await _authHeaders(),
         )
         .timeout(const Duration(seconds: 12));
